@@ -1,0 +1,10 @@
+# 飞机大战游戏依赖包
+# 安装命令：pip install -r requirements.txt
+
+# Pygame游戏引擎
+# 注意：如果使用Python 3.14或更新版本，可能需要安装预发布版本
+# 安装正式版本：
+pygame>=2.5.0
+
+# 或者安装预发布版本（如果正式版本不支持你的Python版本）：
+# pygame>=2.6.0.dev1
