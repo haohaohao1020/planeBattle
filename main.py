@@ -110,6 +110,43 @@ class Game:
         except Exception as e:
             print(f"保存最高分失败: {e}")
 
+    def _get_chinese_font(self, font_size):
+        """
+        获取支持中文的字体
+        参数:
+            font_size: 字体大小
+        返回:
+            pygame.font.Font对象
+        """
+        # 尝试的中文字体列表（按优先级排序）
+        chinese_fonts = [
+            "simhei",        # 黑体
+            "msyh",           # 微软雅黑
+            "simsun",         # 宋体
+            "simkai",         # 楷体
+            "fangsong",       # 仿宋
+            "microsoftyahei", # 微软雅黑（全称）
+            "notosanscjksc",  # Noto Sans CJK SC
+        ]
+        
+        # 尝试每个中文字体
+        for font_name in chinese_fonts:
+            try:
+                font = pygame.font.SysFont(font_name, font_size)
+                # 测试是否能渲染中文
+                test_surface = font.render("测试", True, WHITE)
+                return font
+            except:
+                continue
+        
+        # 如果所有中文字体都失败，尝试使用默认字体
+        try:
+            font = pygame.font.SysFont(None, font_size)
+            return font
+        except:
+            # 最后尝试创建一个基本字体
+            return pygame.font.Font(None, font_size)
+
     def _draw_text(self, text, font_size, color, x, y, center=False):
         """
         在屏幕上绘制文本
@@ -120,7 +157,10 @@ class Game:
             x, y: 文本位置
             center: 是否居中显示
         """
-        font = pygame.font.Font(None, font_size)
+        # 获取支持中文的字体
+        font = self._get_chinese_font(font_size)
+        
+        # 渲染文本（启用抗锯齿）
         text_surface = font.render(text, True, color)
         text_rect = text_surface.get_rect()
         
@@ -230,9 +270,21 @@ class Game:
 
     def _enemy_shoot(self):
         """敌机发射子弹"""
+        # 根据游戏等级增加射击概率
+        # 等级越高，射击概率越大
+        level_multiplier = 1 + (self.level - 1) * 0.3  # 每级增加30%的射击概率
+        
         for enemy in self.enemies:
-            # 敌机随机发射子弹
-            if random.random() < ENEMY_SHOOT_PROBABILITY:
+            # 敌机随机发射子弹 - 根据等级和敌机类型调整概率
+            # 同时考虑敌机自身的射击概率和等级加成
+            base_probability = getattr(enemy, 'shoot_probability', ENEMY_SHOOT_PROBABILITY)
+            adjusted_probability = base_probability * level_multiplier
+            
+            # 限制最大射击概率，避免过于频繁
+            max_probability = 0.05  # 最大5%的概率每帧射击
+            final_probability = min(adjusted_probability, max_probability)
+            
+            if random.random() < final_probability:
                 bullet = Bullet(enemy.rect.centerx, enemy.rect.bottom, BULLET_TYPE_ENEMY)
                 self.enemy_bullets.add(bullet)
 

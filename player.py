@@ -119,42 +119,29 @@ class Player(pygame.sprite.Sprite):
         # 边界检测，确保飞机不会飞出屏幕
         self._check_boundaries()
 
-    def _handle_keyboard_movement(self):
-        """处理键盘移动事件"""
-        # 获取当前按下的所有键
-        keys = pygame.key.get_pressed()
-
-        # 左方向键或A键
-        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-            self.rect.x -= self.speed
-
-        # 右方向键或D键
-        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-            self.rect.x += self.speed
-
-        # 上方向键或W键
-        if keys[pygame.K_UP] or keys[pygame.K_w]:
-            self.rect.y -= self.speed
-
-        # 下方向键或S键
-        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
-            self.rect.y += self.speed
-
     def _handle_mouse_movement(self):
-        """处理鼠标移动事件"""
+        """处理鼠标移动事件 - 飞机平滑跟随鼠标位置"""
         # 获取鼠标位置
         mouse_x, mouse_y = pygame.mouse.get_pos()
 
-        # 检查鼠标左键是否按下
-        if pygame.mouse.get_pressed()[0]:
-            # 计算飞机中心到鼠标位置的距离
-            dx = mouse_x - self.rect.centerx
-            dy = mouse_y - self.rect.centery
+        # 计算飞机中心到鼠标位置的距离
+        dx = mouse_x - self.rect.centerx
+        dy = mouse_y - self.rect.centery
 
-            # 计算距离
-            distance = (dx ** 2 + dy ** 2) ** 0.5
+        # 计算距离
+        distance = (dx ** 2 + dy ** 2) ** 0.5
 
-            # 如果距离大于速度，就向鼠标方向移动
+        # 设置一个最小跟随距离，避免飞机在鼠标附近抖动
+        min_follow_distance = 2
+
+        # 只有当距离大于最小距离时才移动
+        if distance > min_follow_distance:
+            # 使用平滑跟随算法（lerp - 线性插值）
+            # 这样移动会更自然，而不是瞬移
+            follow_speed = 0.15  # 跟随速度因子（0.0 - 1.0，越大越快）
+
+            # 计算实际移动量
+            # 方式1：使用速度限制（与键盘控制一致）
             if distance > self.speed:
                 # 计算移动方向
                 move_x = (dx / distance) * self.speed
@@ -167,6 +154,44 @@ class Player(pygame.sprite.Sprite):
                 # 如果距离很小，直接移动到鼠标位置
                 self.rect.centerx = mouse_x
                 self.rect.centery = mouse_y
+
+    def _handle_keyboard_movement(self):
+        """处理键盘移动事件 - 支持WASD和方向键"""
+        # 获取当前按下的所有键
+        keys = pygame.key.get_pressed()
+
+        # 计算移动方向向量
+        move_x = 0
+        move_y = 0
+
+        # 左方向键或A键
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            move_x -= 1
+
+        # 右方向键或D键
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            move_x += 1
+
+        # 上方向键或W键
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            move_y -= 1
+
+        # 下方向键或S键
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            move_y += 1
+
+        # 如果同时按下多个方向键（如斜向移动），需要归一化速度
+        # 避免斜向移动速度比单方向快
+        if move_x != 0 and move_y != 0:
+            # 斜向移动时，速度需要乘以 1/√2 ≈ 0.707
+            # 这样才能保证斜向移动的速度与单方向相同
+            diagonal_speed = self.speed * 0.707
+            self.rect.x += move_x * diagonal_speed
+            self.rect.y += move_y * diagonal_speed
+        elif move_x != 0 or move_y != 0:
+            # 单方向移动
+            self.rect.x += move_x * self.speed
+            self.rect.y += move_y * self.speed
 
     def _check_boundaries(self):
         """边界检测，确保飞机不会飞出屏幕"""
