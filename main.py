@@ -380,29 +380,34 @@ class Game:
                     # 移除敌机
                     enemy.kill()
         
-        # 敌机子弹击中玩家
+        # 敌机子弹击中玩家 - 直接游戏结束（因为只有一条命）
         if not self.player_invincible:
             hit_bullets = pygame.sprite.spritecollide(self.player, self.enemy_bullets, True)
             if hit_bullets:
-                self._player_take_damage()
+                # 播放受伤音效
+                if self.audio_manager:
+                    self.audio_manager.play_hit()
+                # 直接游戏结束（战机只能有一条命）
+                self._game_over()
         
-        # 敌机碰撞玩家
+        # 敌机碰撞玩家 - 直接游戏结束（根据需求：敌机撞玩家或者玩家撞敌机则游戏结束）
         if not self.player_invincible:
             hit_enemies = pygame.sprite.spritecollide(self.player, self.enemies, False)
-            for enemy in hit_enemies:
-                # 创建爆炸特效
-                explosion = Explosion(enemy.rect.centerx, enemy.rect.centery)
-                self.explosions.add(explosion)
+            if hit_enemies:
+                for enemy in hit_enemies:
+                    # 创建爆炸特效
+                    explosion = Explosion(enemy.rect.centerx, enemy.rect.centery)
+                    self.explosions.add(explosion)
+                    
+                    # 播放爆炸音效
+                    if self.audio_manager:
+                        self.audio_manager.play_explosion()
+                    
+                    # 移除敌机
+                    enemy.kill()
                 
-                # 播放爆炸音效
-                if self.audio_manager:
-                    self.audio_manager.play_explosion()
-                
-                # 移除敌机
-                enemy.kill()
-                
-                # 玩家受到伤害
-                self._player_take_damage()
+                # 直接游戏结束（根据需求，战机只能有一条命）
+                self._game_over()
         
         # 玩家拾取道具
         hit_powerups = pygame.sprite.spritecollide(self.player, self.powerups, True)

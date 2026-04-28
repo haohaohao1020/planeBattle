@@ -110,17 +110,38 @@ class Player(pygame.sprite.Sprite):
 
     def update(self):
         """更新玩家飞机状态，处理移动和边界检测"""
-        # 处理键盘移动
-        self._handle_keyboard_movement()
+        # 检测当前使用的输入方式
+        keyboard_active = self._is_keyboard_active()
+        mouse_drag_active = self._is_mouse_drag_active()
 
-        # 处理鼠标移动
-        self._handle_mouse_movement()
+        # 处理移动 - 两种方式可以共存，但避免冲突
+        if keyboard_active and not mouse_drag_active:
+            # 只使用键盘控制
+            self._handle_keyboard_movement()
+        elif mouse_drag_active:
+            # 只使用鼠标拖拽控制
+            self._handle_mouse_drag()
+        else:
+            # 都没有使用，不移动
+            pass
 
         # 边界检测，确保飞机不会飞出屏幕
         self._check_boundaries()
 
-    def _handle_mouse_movement(self):
-        """处理鼠标移动事件 - 飞机平滑跟随鼠标位置"""
+    def _is_keyboard_active(self):
+        """检测是否有方向键或WASD被按下"""
+        keys = pygame.key.get_pressed()
+        return (keys[pygame.K_LEFT] or keys[pygame.K_RIGHT] or
+                keys[pygame.K_UP] or keys[pygame.K_DOWN] or
+                keys[pygame.K_a] or keys[pygame.K_d] or
+                keys[pygame.K_w] or keys[pygame.K_s])
+
+    def _is_mouse_drag_active(self):
+        """检测是否按住鼠标左键（拖拽模式）"""
+        return pygame.mouse.get_pressed()[0]
+
+    def _handle_mouse_drag(self):
+        """处理鼠标拖拽移动 - 按住鼠标左键时飞机跟随鼠标"""
         # 获取鼠标位置
         mouse_x, mouse_y = pygame.mouse.get_pos()
 
@@ -136,12 +157,7 @@ class Player(pygame.sprite.Sprite):
 
         # 只有当距离大于最小距离时才移动
         if distance > min_follow_distance:
-            # 使用平滑跟随算法（lerp - 线性插值）
-            # 这样移动会更自然，而不是瞬移
-            follow_speed = 0.15  # 跟随速度因子（0.0 - 1.0，越大越快）
-
-            # 计算实际移动量
-            # 方式1：使用速度限制（与键盘控制一致）
+            # 使用平滑跟随算法
             if distance > self.speed:
                 # 计算移动方向
                 move_x = (dx / distance) * self.speed

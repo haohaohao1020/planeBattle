@@ -72,8 +72,8 @@ BG_COLOR = (30, 30, 30)
 # 玩家飞机默认速度（像素/帧）
 PLAYER_SPEED = 5
 
-# 玩家飞机最大生命值
-PLAYER_MAX_HEALTH = 3
+# 玩家飞机最大生命值（根据需求，战机只能有一条命）
+PLAYER_MAX_HEALTH = 1
 
 # 玩家飞机宽度
 PLAYER_WIDTH = 50
