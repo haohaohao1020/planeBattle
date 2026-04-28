@@ -21,6 +21,7 @@ try:
     from explosion import Explosion
     from collision import CollisionManager
     from audio import AudioManager
+    from boss import Boss, BulletBoss
 except ImportError as e:
     print(f"导入模块失败: {e}")
     print("请确保所有必要的游戏模块文件存在")
@@ -79,6 +80,13 @@ class Game:
         
         # 玩家子弹威力
         self.player_bullet_power = 1
+        
+        # Boss相关变量
+        self.enemies_killed = 0  # 已击杀敌机数量（用于触发Boss）
+        self.boss_level = 1  # 当前Boss等级
+        self.boss = None  # 当前Boss对象
+        self.boss_active = False  # Boss是否处于活动状态
+        self.boss_appeared = False  # 当前阶段是否已出现过Boss
 
     def _init_game_objects(self):
         """初始化游戏对象组"""
@@ -88,9 +96,14 @@ class Game:
         # 游戏对象组
         self.player_bullets = pygame.sprite.Group()  # 玩家子弹
         self.enemy_bullets = pygame.sprite.Group()  # 敌机子弹
+        self.boss_bullets = pygame.sprite.Group()  # Boss子弹
         self.enemies = pygame.sprite.Group()  # 敌机
         self.powerups = pygame.sprite.Group()  # 道具
         self.explosions = pygame.sprite.Group()  # 爆炸特效
+        
+        # Boss相关重置
+        self.boss = None
+        self.boss_active = False
 
     def _load_high_score(self):
         """加载最高分"""
@@ -209,6 +222,52 @@ class Game:
         # 添加到道具组
         self.powerups.add(powerup)
 
+    def _spawn_boss(self):
+        """生成Boss"""
+        # 创建Boss
+        self.boss = Boss(level=self.boss_level)
+        
+        # 设置Boss活动状态
+        self.boss_active = True
+        self.boss_appeared = True
+        
+        # 清空当前敌机（Boss出现时，普通敌机暂停生成）
+        # 但不清除已经在屏幕上的敌机
+        
+        print(f"Boss出现！等级: {self.boss_level}")
+
+    def _boss_shoot(self):
+        """Boss射击"""
+        if not self.boss or not self.boss_active:
+            return
+        
+        # 检查Boss是否可以射击
+        if self.boss.can_shoot():
+            # Boss射击，获取子弹列表
+            bullets = self.boss.shoot()
+            
+            # 添加到Boss子弹组
+            for bullet in bullets:
+                self.boss_bullets.add(bullet)
+
+    def _check_boss_spawn(self):
+        """检查是否应该生成Boss"""
+        # 如果Boss已经活动，不生成
+        if self.boss_active:
+            return
+        
+        # 如果当前阶段已出现过Boss，不生成（等待击杀计数重置）
+        if self.boss_appeared:
+            return
+        
+        # 检查是否已击杀足够数量的敌机
+        if self.enemies_killed >= ENEMIES_TO_KILL_FOR_BOSS:
+            # 生成Boss
+            self._spawn_boss()
+            
+            # 重置击杀计数（但Boss等级不重置，消灭完Boss后才重置）
+            self.enemies_killed = 0
+
     def _handle_events(self):
         """处理游戏事件"""
         for event in pygame.event.get():
@@ -300,11 +359,22 @@ class Game:
         # 更新玩家子弹
         self.player_bullets.update()
         
-        # 更新敌机
-        self.enemies.update()
+        # 更新敌机（只有当Boss不活动时才更新普通敌机的生成）
+        if not self.boss_active:
+            self.enemies.update()
+        else:
+            # Boss活动时，普通敌机继续移动但不生成新的
+            self.enemies.update()
+        
+        # 更新Boss
+        if self.boss and self.boss_active:
+            self.boss.update()
         
         # 更新敌机子弹
         self.enemy_bullets.update()
+        
+        # 更新Boss子弹
+        self.boss_bullets.update()
         
         # 更新道具
         self.powerups.update()
@@ -312,14 +382,22 @@ class Game:
         # 更新爆炸特效
         self.explosions.update()
         
-        # 敌机发射子弹
-        self._enemy_shoot()
+        # 敌机发射子弹（只有当Boss不活动时）
+        if not self.boss_active:
+            self._enemy_shoot()
         
-        # 生成敌机
-        self._generate_enemies()
+        # Boss射击
+        self._boss_shoot()
+        
+        # 生成敌机（只有当Boss不活动时）
+        if not self.boss_active:
+            self._generate_enemies()
         
         # 生成道具
         self._generate_powerups()
+        
+        # 检查是否应该生成Boss
+        self._check_boss_spawn()
         
         # 碰撞检测
         self._check_collisions()
@@ -373,6 +451,10 @@ class Game:
                     # 增加得分
                     self.score += enemy.points
                     
+                    # 增加击杀计数（用于触发Boss）
+                    if not self.boss_active:
+                        self.enemies_killed += 1
+                    
                     # 播放爆炸音效
                     if self.audio_manager:
                         self.audio_manager.play_explosion()
@@ -380,10 +462,64 @@ class Game:
                     # 移除敌机
                     enemy.kill()
         
+        # 玩家子弹击中Boss
+        if self.boss and self.boss_active:
+            for bullet in self.player_bullets:
+                # 检测子弹是否击中Boss
+                if pygame.sprite.collide_rect(bullet, self.boss):
+                    # Boss受到伤害
+                    boss_defeated = self.boss.take_damage(self.player_bullet_power)
+                    bullet.kill()
+                    
+                    # 播放击中音效
+                    if self.audio_manager:
+                        self.audio_manager.play_hit()
+                    
+                    # 检查Boss是否被击败
+                    if boss_defeated:
+                        # 创建大爆炸特效
+                        explosion = Explosion(self.boss.rect.centerx, self.boss.rect.centery, size="large")
+                        self.explosions.add(explosion)
+                        
+                        # 增加得分（Boss得分更高）
+                        self.score += self.boss.points
+                        
+                        # 播放爆炸音效
+                        if self.audio_manager:
+                            self.audio_manager.play_explosion()
+                        
+                        # 移除Boss
+                        self.boss.kill()
+                        
+                        # 重置Boss相关状态
+                        self.boss = None
+                        self.boss_active = False
+                        
+                        # 下一个Boss更强（等级+1）
+                        self.boss_level += 1
+                        
+                        # 重置Boss出现标记（等待下一轮击杀计数）
+                        self.boss_appeared = False
+                        
+                        # 重置击杀计数
+                        self.enemies_killed = 0
+                        
+                        print(f"Boss已击败！下一个Boss等级: {self.boss_level}")
+        
         # 敌机子弹击中玩家 - 直接游戏结束（因为只有一条命）
         if not self.player_invincible:
             hit_bullets = pygame.sprite.spritecollide(self.player, self.enemy_bullets, True)
             if hit_bullets:
+                # 播放受伤音效
+                if self.audio_manager:
+                    self.audio_manager.play_hit()
+                # 直接游戏结束（战机只能有一条命）
+                self._game_over()
+        
+        # Boss子弹击中玩家 - 直接游戏结束
+        if not self.player_invincible:
+            hit_boss_bullets = pygame.sprite.spritecollide(self.player, self.boss_bullets, True)
+            if hit_boss_bullets:
                 # 播放受伤音效
                 if self.audio_manager:
                     self.audio_manager.play_hit()
@@ -407,6 +543,20 @@ class Game:
                     enemy.kill()
                 
                 # 直接游戏结束（根据需求，战机只能有一条命）
+                self._game_over()
+        
+        # Boss碰撞玩家 - 直接游戏结束
+        if not self.player_invincible and self.boss and self.boss_active:
+            if pygame.sprite.collide_rect(self.player, self.boss):
+                # 创建爆炸特效
+                explosion = Explosion(self.boss.rect.centerx, self.boss.rect.centery, size="large")
+                self.explosions.add(explosion)
+                
+                # 播放爆炸音效
+                if self.audio_manager:
+                    self.audio_manager.play_explosion()
+                
+                # 直接游戏结束
                 self._game_over()
         
         # 玩家拾取道具
@@ -490,6 +640,11 @@ class Game:
         self.player_invincible = False
         self.player_bullet_power = 1
         
+        # 重置Boss相关变量
+        self.enemies_killed = 0
+        self.boss_level = 1
+        self.boss_appeared = False
+        
         # 清空所有游戏对象
         self._init_game_objects()
         
@@ -562,8 +717,15 @@ class Game:
         # 绘制敌机
         self.enemies.draw(self.screen)
         
+        # 绘制Boss（如果存在）
+        if self.boss and self.boss_active:
+            self.screen.blit(self.boss.image, self.boss.rect)
+        
         # 绘制敌机子弹
         self.enemy_bullets.draw(self.screen)
+        
+        # 绘制Boss子弹
+        self.boss_bullets.draw(self.screen)
         
         # 绘制道具
         self.powerups.draw(self.screen)
@@ -571,8 +733,58 @@ class Game:
         # 绘制爆炸特效
         self.explosions.draw(self.screen)
         
+        # 绘制Boss血量条（如果Boss存在）
+        if self.boss and self.boss_active:
+            self._draw_boss_health_bar()
+        
         # 绘制游戏信息
         self._draw_game_info()
+
+    def _draw_boss_health_bar(self):
+        """绘制Boss血量条"""
+        if not self.boss:
+            return
+        
+        # 获取Boss血量信息
+        health_info = self.boss.get_health_bar_info()
+        current_health = health_info["current"]
+        max_health = health_info["max"]
+        health_percentage = health_info["percentage"]
+        boss_level = health_info["level"]
+        
+        # 血量条位置（屏幕顶部中央）
+        bar_x = (SCREEN_WIDTH - BOSS_HEALTH_BAR_WIDTH) // 2
+        bar_y = BOSS_HEALTH_BAR_Y
+        
+        # 绘制血量条背景
+        pygame.draw.rect(
+            self.screen,
+            BOSS_HEALTH_BAR_BG_COLOR,
+            [bar_x, bar_y, BOSS_HEALTH_BAR_WIDTH, BOSS_HEALTH_BAR_HEIGHT]
+        )
+        
+        # 绘制血量条前景（根据当前血量）
+        bar_width = int(BOSS_HEALTH_BAR_WIDTH * health_percentage)
+        pygame.draw.rect(
+            self.screen,
+            BOSS_HEALTH_BAR_FG_COLOR,
+            [bar_x, bar_y, bar_width, BOSS_HEALTH_BAR_HEIGHT]
+        )
+        
+        # 绘制血量条边框
+        pygame.draw.rect(
+            self.screen,
+            BOSS_HEALTH_BAR_BORDER_COLOR,
+            [bar_x, bar_y, BOSS_HEALTH_BAR_WIDTH, BOSS_HEALTH_BAR_HEIGHT],
+            2  # 边框宽度
+        )
+        
+        # 绘制Boss等级和血量文字
+        boss_text = f"Boss Lv.{boss_level} - {current_health}/{max_health}"
+        text_x = bar_x + BOSS_HEALTH_BAR_WIDTH // 2
+        text_y = bar_y + BOSS_HEALTH_BAR_HEIGHT + 5
+        
+        self._draw_text(boss_text, 20, WHITE, text_x, text_y, center=True)
 
     def _draw_game_info(self):
         """绘制游戏信息（得分、血量、等级等）"""
@@ -588,6 +800,14 @@ class Game:
         
         # 绘制子弹威力
         self._draw_text(f"子弹威力: {self.player_bullet_power}", 28, WHITE, 10, 130)
+        
+        # 绘制击杀计数（用于触发Boss）
+        if not self.boss_active:
+            remaining = ENEMIES_TO_KILL_FOR_BOSS - self.enemies_killed
+            if remaining > 0:
+                self._draw_text(f"击杀: {self.enemies_killed}/{ENEMIES_TO_KILL_FOR_BOSS} (剩余: {remaining})", 24, YELLOW, 10, 170)
+            else:
+                self._draw_text("Boss即将出现!", 24, RED, 10, 170)
         
         # 绘制无敌状态提示
         if self.player_invincible:

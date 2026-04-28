@@ -100,30 +100,51 @@ ENEMY_TYPES = [
         "color": RED,
         "width": 30,
         "height": 30,
-        "speed_multiplier": 1.5,
+        "speed_multiplier": 1.8,
         "health": 1,
         "points": 100,
-        "shoot_probability": 0.002
+        "shoot_probability": 0.001
     },
     {
         "name": "medium",
         "color": GREEN,
         "width": 40,
         "height": 40,
-        "speed_multiplier": 1.0,
+        "speed_multiplier": 1.3,
         "health": 2,
         "points": 200,
-        "shoot_probability": 0.003
+        "shoot_probability": 0.002
     },
     {
         "name": "large",
         "color": MAGENTA,
         "width": 60,
         "height": 50,
-        "speed_multiplier": 0.7,
+        "speed_multiplier": 0.9,
         "health": 3,
         "points": 300,
-        "shoot_probability": 0.004
+        "shoot_probability": 0.003
+    },
+    # 新增两种敌机类型
+    {
+        "name": "fast",
+        "color": CYAN,
+        "width": 25,
+        "height": 35,
+        "speed_multiplier": 2.5,
+        "health": 1,
+        "points": 150,
+        "shoot_probability": 0.0005
+    },
+    {
+        "name": "heavy",
+        "color": (180, 100, 255),  # 深紫色
+        "width": 70,
+        "height": 60,
+        "speed_multiplier": 0.5,
+        "health": 5,
+        "points": 500,
+        "shoot_probability": 0.005
     }
 ]
 
@@ -211,6 +232,51 @@ EXPLOSION_SPEED = 50
 
 # 爆炸颜色
 EXPLOSION_COLOR = (255, 150, 0)  # 橙色
+
+
+# ==================== Boss设置 ====================
+# 每消灭多少架敌机后出现Boss
+ENEMIES_TO_KILL_FOR_BOSS = 15
+
+# Boss基础属性
+BOSS_BASE_WIDTH = 120
+BOSS_BASE_HEIGHT = 100
+
+# Boss基础生命值
+BOSS_BASE_HEALTH = 50
+
+# Boss基础射击概率（每帧）
+BOSS_BASE_SHOOT_PROBABILITY = 0.02
+
+# Boss子弹速度
+BOSS_BULLET_SPEED = 5
+
+# Boss移动速度
+BOSS_MOVE_SPEED = 2
+
+# Boss生成后的Y位置（不会飞出屏幕）
+BOSS_Y_POSITION = 80
+
+# Boss每级增加的属性
+# 每消灭一个Boss，下一个Boss更强
+BOSS_HEALTH_INCREASE_PER_LEVEL = 30
+BOSS_SHOOT_PROBABILITY_INCREASE = 0.008
+BOSS_SPEED_INCREASE = 0.3
+
+# Boss得分
+BOSS_BASE_POINTS = 2000
+
+# Boss颜色
+BOSS_COLOR = (255, 50, 50)  # 深红色
+BOSS_HIGHLIGHT_COLOR = (255, 100, 100)  # 亮红色
+
+# Boss血量条设置
+BOSS_HEALTH_BAR_WIDTH = 300
+BOSS_HEALTH_BAR_HEIGHT = 20
+BOSS_HEALTH_BAR_Y = 10  # 血量条在屏幕顶部的Y位置
+BOSS_HEALTH_BAR_BG_COLOR = (50, 50, 50)  # 血量条背景色
+BOSS_HEALTH_BAR_FG_COLOR = (255, 0, 0)  # 血量条前景色
+BOSS_HEALTH_BAR_BORDER_COLOR = WHITE  # 血量条边框色
 
 
 # ==================== 游戏难度设置 ====================
